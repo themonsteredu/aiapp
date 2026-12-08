@@ -34,7 +34,7 @@ async function verify({base='http://127.0.0.1:3999',fixture,finalize=true}={}) {
   check(!JSON.stringify(enter.data).includes('student_uuid')&&!JSON.stringify(enter.data).includes('secret_hash'),'학생 번호·비밀값 미노출');
   check((await b.request('POST',r+'/enter',{mode:'new',seat_order:1})).status===409,'자리 충돌 차단');
   const bEnter=await b.request('POST',r+'/enter',{mode:'new',seat_order:2});check(bEnter.status===200,'다른 자리 연결');
-  const draft={attempt_id:crypto.randomUUID(),version:0,customer_id:'gentle',plan:'향이 부담스럽지 않게 소개할 방법을 생각했어요.',artwork_name:'바람 조각',store_name:'작은 향 공방'};
+  const draft={attempt_id:crypto.randomUUID(),version:0,customer_id:'gentle',plan:'향이 부담스럽지 않게 소개할 방법을 생각했어요.',artwork_name:'바람 조각',store_name:'작은향공방'};
   const saved=await a.request('PUT',r+'/draft',draft);check(saved.status===200&&saved.data.saved,'구상 서버 저장');
   const duplicate=await a.request('PUT',r+'/draft',draft);check(duplicate.data.duplicate&&duplicate.data.version===1,'같은 저장 재시도는 한 번');
   check((await a.request('PUT',r+'/draft',{...draft,plan:'다른 내용'})).status===409,'같은 시도 다른 내용 충돌');

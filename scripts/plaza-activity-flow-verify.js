@@ -48,7 +48,7 @@ async function verify({base='http://127.0.0.1:3999',fixture}={}) {
     const before=await mine(p),ideas=await ok(p.client.request('POST',room+'/ai',{...ideasBody,attempt_id:uuid()}));
     const plan={version:before.draft.version,attempt_id:uuid(),idea_id:ideas.output.ideas[0].id,combination_id:ideas.output.ideas[0].combination_id,
       introduction_id:card.introductions.find(c=>c.id!==ideas.output.ideas[0].introduction_id).id,
-      artwork_seed_id:card.names.artwork[0].id,artwork_name:`가짜 연결 작품 ${i+1}`,store_seed_id:card.names.store[0].id,store_name:`가짜 연결 가게 ${i+1}`};
+      artwork_seed_id:card.names.artwork[0].id,artwork_name:`가짜 연결 작품 ${i+1}`,store_seed_id:card.names.store[0].id,store_name:`연결가게${i+1}`};
     await ok(p.client.request('PUT',room+'/draft',plan));
   }
   check((await mine(first)).draft.content.source_activity.inspiration_id==='calm','간판과 구상 저장 후에도 앞 활동 영감 보존');

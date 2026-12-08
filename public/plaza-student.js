@@ -1,7 +1,7 @@
 /* Stage 2 native student flow. Polling updates status nodes, never rebuilds an input form. */
 import {mountActivitySource} from './plaza-activity-source.js';
-export function createPlazaStudent({root,data,request,esc,onDirty,onFatal}) {
-  let state=data,disposed=false,boardVersion=-1,stores=[],pending=new Map(),dirty=new Set(),busy=false,displayPhase='';
+export function createPlazaStudent({root,data,request,esc,onDirty,onFatal,createVillage}) {
+  let state=data,disposed=false,boardVersion=-1,stores=[],preparing=[],village=null,insideId='',pending=new Map(),dirty=new Set(),busy=false,displayPhase='';
   const card=data.card,source=data.source_activity,$=key=>root.querySelector(`[data-flow="${key}"]`);
   const questions=['오늘 한 일 중 가장 기억에 남는 것','막혔을 때 나는 어떻게 했나','이 일에 대해 더 알고 싶은 것'];
   const option=(items,selected)=>items.map(v=>`<option value="${esc(v.id)}" ${v.id===selected?'selected':''}>${esc(v.title||v.text)}</option>`).join('');
@@ -47,15 +47,19 @@ export function createPlazaStudent({root,data,request,esc,onDirty,onFatal}) {
       <p>고른 안에서 재료 조합이나 소개를 한 가지 바꿔 보세요.</p>
       <label>확정할 재료 조합<select name="combination_id">${option(card.combinations||[],d.combination_id)}</select></label>
       <label>내가 확정한 소개<select name="introduction_id">${option(card.introductions||[],d.introduction_id)}</select></label>
-      <div class="plaza-name-fields">${['artwork','store'].map(k=>`<div><label>${k==='artwork'?'작품':'가게'} 이름 후보<select name="${k}_seed_id">${option(card.names?.[k]||[],d[`${k}_seed_id`])}</select></label><label>후보를 바꾼 내 ${k==='artwork'?'작품':'가게'} 이름<input name="${k}_name" maxlength="40" required value="${esc(d[`${k}_name`]||'')}"></label></div>`).join('')}</div>
+      <div class="plaza-name-fields">${['artwork','store'].map(k=>`<div><label>${k==='artwork'?'작품':'가게'} 이름 후보<select name="${k}_seed_id">${option(card.names?.[k]||[],d[`${k}_seed_id`])}</select></label><label>후보를 바꾼 내 ${k==='artwork'?'작품':'가게'} 이름${k==='store'?' (6자까지)':''}<input name="${k}_name" maxlength="${k==='store'?6:40}" required value="${esc(d[`${k}_name`]||'')}"></label></div>`).join('')}</div>
       <p class="plaza-help">이름·전화번호 같은 개인정보는 적지 마세요.</p><button class="btn btn-primary">간판과 구상 저장하기</button></fieldset></form><p data-flow="plan-saved"></p>
       <p class="plaza-pause-note" data-flow="pause-note" hidden>제작하러 가도 내 가게와 구상은 남아 있어요. 선생님이 다시 열면 이어서 해요.</p></section>
     <section class="plaza-step" data-flow="actual-section"><h2>2. 실제 작품과 구상을 비교해요</h2><div class="plaza-photo" data-flow="own-photo"></div>
       <form data-flow="actual"><fieldset data-fields="actual"><label>만들어 보니 어땠나요?<select name="result">${option([{id:'same',text:'구상대로 만들었어요'},{id:'changed',text:'만들면서 바꾼 것이 있어요'},{id:'not_made',text:'오늘 제작하지 않았어요'}],a.actual?.result)}</select></label>
       <label>시작 문장 도움<select data-flow="actual-help"><option value="">직접 적기</option><option>고른 구상대로 작품을 만들었어요.</option><option>만들면서 소개 문구를 바꿨어요.</option><option>작품 제작 대신 설명 활동을 했어요.</option></select></label><label>실제로 한 일을 짧게 적어 주세요<textarea name="note" rows="2" maxlength="200" required>${esc(a.actual?.note||'')}</textarea></label><button class="btn btn-primary">제작 결과 확인하기</button></fieldset></form><p data-flow="actual-saved"></p></section>
-    <section class="plaza-step" data-flow="board-section"><div class="plaza-controls"><h2>우리 반 광장</h2><button type="button" class="btn btn-ghost" data-flow="my-store">내 가게</button><button type="button" class="btn btn-ghost" data-flow="visit-store">방문할 가게</button></div><p>간판을 누르면 가게 소개를 크게 볼 수 있어요. 작품 사진이 없어도 방문할 수 있어요.</p><div class="plaza-village" data-flow="village" aria-label="우리 반 가게 목록"></div><label>가게 이름으로 찾기<select data-flow="store-list"><option value="">가게 선택</option></select></label><article class="plaza-store-detail" data-flow="store-detail" hidden></article></section>
+    <section class="plaza-step" data-flow="board-section"><div class="plaza-controls"><h2>우리 반 광장</h2><button type="button" class="btn btn-ghost" data-flow="my-store">내 가게로 가기</button><button type="button" class="btn btn-ghost" data-flow="visit-store">첫 방문 가게로 가기</button></div>
+      <p data-flow="village-guide">가게를 누르면 내가 그 앞까지 걸어가요. 문을 연 가게는 들어가서 구경할 수 있어요.</p>
+      <div class="plaza-map-wrap"><div data-flow="village" aria-label="우리 반 마을 광장"></div>
+        <article class="plaza-store-detail plaza-inside" data-flow="store-detail" hidden><div data-flow="store-info"></div><div data-flow="store-request-slot"></div><p class="plaza-help" data-flow="store-note"></p><button type="button" class="btn btn-ghost" data-flow="store-leave">광장으로 나가기</button></article></div>
+      <label class="plaza-store-find">가게 이름으로 찾기<select data-flow="store-list"><option value="">가게 선택</option></select></label></section>
     <section class="plaza-step" data-flow="exchange-section"><h2>3. 한 가게를 방문하고 손님을 맞아요</h2><p data-flow="assignment"></p>${data.room.stage3?'<label class="plaza-help"><input type="checkbox" data-flow="paper-confirm">종이로 한 교류 내용을 내가 확인해 입력합니다.</label>':''}
-      <form data-flow="request"><fieldset data-fields="request"><label>방문할 가게에 보낼 요청<select name="request_id">${option(card.requests||[])}</select></label><button class="btn btn-primary">요청 보내기</button></fieldset></form><p data-flow="sent-request"></p>
+      <div data-flow="request-home"><form data-flow="request"><fieldset data-fields="request"><label>첫 방문 가게에 보낼 요청<select name="request_id">${option(card.requests||[])}</select></label><button class="btn btn-primary">요청 보내기</button></fieldset></form></div><p data-flow="sent-request"></p>
       <h3>내 가게에 도착한 요청</h3><p data-flow="incoming-request"></p><button type="button" class="btn btn-ghost" data-flow="reply-ai">답장 초안 한 번 확인하기</button><blockquote data-flow="reply-draft"></blockquote>
       <form data-flow="reply"><fieldset data-fields="reply"><label>도움이 필요하면 시작 문장을 골라 보세요<select data-flow="reply-help"><option value="">직접 적기</option>${option(card.reply_options||[])}</select></label><label>초안을 바꾼 내 답장<textarea name="text" maxlength="300" rows="3" required>${esc(data.exchange.incoming?.reply?.text||'')}</textarea></label><p class="plaza-help">${esc(card.display?.reply_help||'향의 효능을 약속하지 말고, 키트에서 확인한 안내로 설명해 주세요.')}</p><button class="btn btn-primary">내 답장 보내기</button></fieldset></form><p data-flow="reply-saved"></p>
       <h3>내 요청에 온 답장</h3><blockquote data-flow="received-reply"></blockquote><form data-flow="reaction"><fieldset data-fields="reaction"><label>답장을 읽고 고른 반응<select name="reaction_id">${option(card.reactions||[])}</select></label><button class="btn btn-primary">반응 보내기</button></fieldset></form><p data-flow="reaction-saved"></p></section>
@@ -100,26 +104,53 @@ export function createPlazaStudent({root,data,request,esc,onDirty,onFatal}) {
     $('final').disabled=busy||!state.receipt||state.receipt.saved;
     if($('withdraw-photo'))$('withdraw-photo').disabled=busy||(!state.privacy.photo_allowed&&state.privacy.photo_purge?.status!=='retry');
   }
+  const openPhase=()=>['exchange','reflection'].includes(state.room.state);
+  const firstStoreId=()=>state.exchange.outgoing?.substitute?null:state.exchange.outgoing?.store_public_id||null;
+  const firstDone=()=>!state.exchange.outgoing||!!state.exchange.outgoing.request;
+  // 도착 카드에 쓸 안내. 들어갈 수 있는 가게: 내 가게, 첫 방문 가게, 첫 방문을 마친 뒤의 영업 중인 가게.
+  function describe({store,state:shop,lot}) {
+    const mine=store?store.id===state.participant.store_public_id:lot===state.participant.village?.lot;
+    if(mine)return {title:store?.name||'내 가게',text:!store?'내 가게 자리예요. 간판과 구상을 저장하면 이름이 걸려요.':shop==='open'?'내 가게예요. 진열대에 내 작품 사진이 올라와 있어요.':'내 가게예요. 작품 사진이 올라오면 문을 열어요.',canEnter:!!store,enterLabel:'내 가게 들어가기'};
+    if(shop==='empty')return {title:'빈 터',text:'아직 주인이 없는 자리예요.',canEnter:false};
+    const title=store?.name||'이름을 짓는 중';
+    if(store&&openPhase()&&store.id===firstStoreId())return {title,text:shop==='open'?(firstDone()?'영업 중이에요. 내가 처음 방문한 가게예요.':'영업 중이에요. 내가 처음 방문할 가게예요. 들어가서 요청을 보내 주세요.'):'작품 사진은 아직 없지만 내가 처음 방문할 가게예요. 소개를 읽고 요청을 보낼 수 있어요.',canEnter:true};
+    if(shop==='closed')return {title,text:'준비 중이에요. 문을 열면 들어갈 수 있어요.',canEnter:false};
+    return firstDone()?{title,text:'영업 중이에요. 진열과 소개를 구경할 수 있어요.',canEnter:true,enterLabel:'가게 구경하기'}:{title,text:'영업 중이에요. 첫 방문 가게를 먼저 다녀오면 구경할 수 있어요.',canEnter:false};
+  }
+  // 가게 안: 열려 있는 동안에는 달라진 내용만 고친다. 요청 칸은 옮겨 올 뿐 다시 만들지 않는다.
+  function syncInside() {
+    const detail=$('store-detail'),s=insideId?stores.find(s=>s.id===insideId):null;
+    if(insideId&&!s){insideId='';}
+    detail.hidden=!insideId;
+    const first=!!s&&openPhase()&&s.id===firstStoreId(),asking=first&&!state.exchange.outgoing.request;
+    const form=$('request'),slot=$('store-request-slot'),home=$('request-home');
+    if(asking&&form.parentNode!==slot)slot.append(form);
+    if(!asking&&form.parentNode!==home)home.append(form);
+    if(!s)return;
+    const html=`<h3>${esc(s.name)}</h3><p>${esc(s.artwork_name)}</p>${s.photo_url?`<img src="${esc(s.photo_url)}" alt="${esc(s.artwork_name)} 작품 사진">`:'<div class="plaza-concept" aria-label="구상 전시"><span>구상 전시</span><strong>작품 사진 준비 중</strong></div>'}<p>${esc(s.introduction)}</p>`;
+    const info=$('store-info');if(info.dataset.html!==html){info.dataset.html=html;info.innerHTML=html;}
+    detail.dataset.store=s.id;
+    status('store-note',s.id===state.participant.store_public_id?'손님에게는 이렇게 보여요.':asking?'이 가게에 보낼 요청을 하나 골라 주세요.':first?'요청을 보냈어요. 답장은 아래 방문과 답장에서 확인해요.':'구경만 할 수 있어요. 요청은 첫 방문 가게에만 보내요.');
+  }
   function showStore(id,scroll=true) {
     const s=stores.find(s=>s.id===id);if(!s){status('message','가게 소개를 준비하고 있어요. 잠시 뒤 확인해 주세요.');return;}
-    $('store-detail').hidden=false;$('store-detail').innerHTML=`<h3>${esc(s.name)}</h3><p>${esc(s.artwork_name)}</p>${s.photo_url?`<img src="${esc(s.photo_url)}" alt="${esc(s.artwork_name)} 작품 사진">`:'<div class="plaza-concept" aria-label="구상 전시"><span>구상 전시</span><strong>작품 사진 준비 중</strong></div>'}<p>${esc(s.introduction)}</p>`;
-    $('store-detail').dataset.store=id;if(scroll)$('store-detail').scrollIntoView({behavior:'smooth',block:'nearest'});
+    insideId=id;syncInside();if(scroll)$('store-detail').scrollIntoView({behavior:'smooth',block:'nearest'});
   }
-  $('my-store').onclick=()=>showStore(state.participant.store_public_id);
-  $('store-list').onchange=e=>{if(e.target.value)showStore(e.target.value);};
-  $('visit-store').onclick=()=>{if(state.exchange.outgoing?.substitute){status('message','이번 방문은 예시 가게와 대체 진행합니다. 요청을 골라 보내 주세요.');return;}showStore(state.exchange.outgoing?.store_public_id);};
+  $('store-leave').onclick=()=>{insideId='';syncInside();};
+  const goTo=id=>{if(!village?.walkToStore(id))showStore(id);};
+  $('my-store').onclick=()=>{const id=state.participant.store_public_id;if(stores.some(s=>s.id===id))goTo(id);else if(village&&state.participant.village?.lot!=null)village.walkToLot(state.participant.village.lot);else showStore(id);};
+  $('store-list').onchange=e=>{if(e.target.value)goTo(e.target.value);};
+  $('visit-store').onclick=()=>{if(state.exchange.outgoing?.substitute){status('message','이번 방문은 예시 가게와 대체 진행합니다. 요청을 골라 보내 주세요.');return;}if(!firstStoreId()){status('message','선생님이 광장을 열면 방문할 가게가 정해져요.');return;}goTo(firstStoreId());};
+  if(createVillage)village=createVillage({host:$('village'),esc,describe,onEnter:s=>showStore(s.id,false)});
+  function drawVillage() {
+    village?.update({stores,preparing,me:{storeId:state.participant.store_public_id,...(state.participant.village||{})},visit:{storeId:openPhase()?firstStoreId():null}});
+  }
   async function board() {
     const next=await request('GET',`/board?since=${boardVersion}`);if(disposed||next.unchanged||next.version<boardVersion)return;
-    boardVersion=next.version;stores=next.stores;
-    const parent=$('village'),existing=new Map([...parent.children].map(el=>[el.dataset.store,el]));
-    for(const s of stores){let b=existing.get(s.id);if(!b){b=document.createElement('button');b.type='button';b.className='plaza-store';b.dataset.store=s.id;b.onclick=()=>showStore(s.id);parent.append(b);}
-      const label=s.id===state.participant.store_public_id?'내 가게':s.id===state.exchange.outgoing?.store_public_id?'방문할 가게':'';
-      b.title=s.name;b.setAttribute('aria-label',`${label?label+' · ':''}${s.name} · ${s.artwork_name} 소개 보기`);
-      const html=`<strong class="plaza-store-name">${esc(s.name)}</strong><span class="plaza-store-artwork">${s.photo_url?`<img src="${esc(s.photo_url)}" alt="">`:'구상 전시'}</span><small>${label||'소개 보기'}</small>`;
-      if(b.innerHTML!==html)b.innerHTML=html;existing.delete(s.id);}
-    existing.forEach(el=>el.remove());
+    boardVersion=next.version;stores=next.stores;preparing=next.preparing||[];
+    drawVillage();
     const previous=$('store-list').value;$('store-list').innerHTML='<option value="">가게 선택</option>'+option(stores.map(s=>({id:s.id,text:s.name})),previous);
-    if($('store-detail').dataset.store)showStore($('store-detail').dataset.store,false);
+    syncInside();
   }
   function update(next) {
     if(disposed||next.room.version<state.room.version)return;
@@ -152,7 +183,7 @@ export function createPlazaStudent({root,data,request,esc,onDirty,onFatal}) {
     const own=$('own-photo'),url=state.photo_url||'';
     if(own.dataset.url!==url){own.dataset.url=url;own.innerHTML=url?`<img src="${esc(url)}" alt="내 작품 사진"><p>작품 사진 · 서버 저장 완료</p>`:'<div class="plaza-concept"><span>구상 전시</span><strong>작품 사진 준비 중</strong></div>';}
     const ex=state.exchange,requestText=m=>card.requests?.find(r=>r.id===m?.request_id)?.text;
-    status('assignment',ex.outgoing?(ex.outgoing.substitute||ex.incoming?.substitute)?`일부 교류를 예시로 대체합니다. 또래 교류 완료로 기록되지 않습니다.${ex.outgoing.reason||ex.incoming?.reason?' 사유: '+(ex.outgoing.reason||ex.incoming.reason):''}`:'방문할 가게가 배정됐어요. 위에서 방문할 가게를 열어 소개를 읽어 보세요.':'선생님이 실제 참여자를 확인하고 광장을 열면 방문할 가게가 정해져요.');
+    status('assignment',ex.outgoing?(ex.outgoing.substitute||ex.incoming?.substitute)?`일부 교류를 예시로 대체합니다. 또래 교류 완료로 기록되지 않습니다.${ex.outgoing.reason||ex.incoming?.reason?' 사유: '+(ex.outgoing.reason||ex.incoming.reason):''}`:'첫 방문 가게가 정해졌어요. 광장에서 첫 방문 표시가 붙은 가게로 걸어가 보세요.':'선생님이 실제 참여자를 확인하고 광장을 열면 방문할 가게가 정해져요.');
     status('sent-request',ex.outgoing?.request?`보낸 요청 · ${requestText(ex.outgoing.request)}`:'');
     status('incoming-request',ex.incoming?.request?`${ex.incoming.request.source==='example'?'예시 손님 · ':''}${requestText(ex.incoming.request)}`:'아직 도착한 요청이 없습니다.');
     const reply=state.ai.reply;if(reply?.status==='ready')status('reply-draft',`${sourceLabel(reply)} 답장 초안 · ${card.reply_options.find(r=>r.id===reply.output.reply_id)?.text}`);
@@ -164,8 +195,9 @@ export function createPlazaStudent({root,data,request,esc,onDirty,onFatal}) {
     const careerCard=$('career-card'),recordId=state.receipt?.record_id;
     careerCard.hidden=!(state.room.stage5&&state.receipt?.saved&&recordId&&state.privacy?.record_choice!=='no-record');
     if(!careerCard.hidden)careerCard.href=`#/plaza-record/${recordId}`;else careerCard.removeAttribute('href');
+    drawVillage();syncInside();
     lock();
   }
   update(data);
-  return {update,async poll(){await board();},destroy(){disposed=true;sourceFlow.destroy();state=null;stores=[];pending.clear();dirty.clear();}};
+  return {update,async poll(){await board();},destroy(){disposed=true;village?.destroy();sourceFlow.destroy();state=null;stores=[];pending.clear();dirty.clear();}};
 }

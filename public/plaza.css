@@ -27,3 +27,45 @@
   body.plaza-card-print .plaza-card-footer{grid-template-columns:38mm minmax(0,1fr);font-size:8pt}
   body.plaza-card-print .plaza-card-footer img{width:38mm;height:38mm}
 }
+
+/* ---------- 마을 광장 지도 (가게 30칸 · 걸어가는 아바타) ---------- */
+.plaza-map-wrap{position:relative;margin:14px auto 10px;width:min(100%,calc((100vh - 96px)*1.5));scroll-margin-top:76px}
+.plaza-map{position:relative;aspect-ratio:3/2;width:100%;overflow:hidden;border-radius:14px;background:#b9c84f;--u:10px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.plaza-map.is-drawn{background:radial-gradient(ellipse 18% 27% at 49.8% 48.8%,#d9c4ab 98%,transparent 100%),radial-gradient(ellipse 10% 15% at 18.7% 21.7%,#d9c4ab 98%,transparent 100%),radial-gradient(ellipse 10% 15% at 80.6% 21.7%,#d9c4ab 98%,transparent 100%),radial-gradient(ellipse 10.4% 15.6% at 18.2% 77.1%,#d9c4ab 98%,transparent 100%),radial-gradient(ellipse 10.4% 15.6% at 80.7% 77.1%,#d9c4ab 98%,transparent 100%),#b9c84f}
+.plaza-map-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.plaza-map-layer{position:absolute;inset:0}
+.plaza-lot{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);margin:0;padding:0;border:0;border-radius:8%;background:none;cursor:pointer;font:inherit;color:#3d2b16;-webkit-tap-highlight-color:transparent}
+.plaza-lot:focus-visible{outline:3px solid var(--brand-600);outline-offset:1px}
+.plaza-lot-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.plaza-lot-sign{position:absolute;left:13.5%;top:9.3%;width:73%;height:13.5%;display:grid;place-items:center;overflow:hidden;white-space:nowrap;font-size:calc(var(--u)*1.12);font-weight:700;line-height:1;letter-spacing:-.03em}
+.plaza-lot-shelf{position:absolute;left:34%;top:40%;width:32%;height:32%;pointer-events:none}
+.plaza-lot-shelf img{display:block;width:100%;height:100%;object-fit:cover;border:calc(var(--u)*.22) solid #fffdf6;border-radius:calc(var(--u)*.35);box-shadow:0 calc(var(--u)*.15) calc(var(--u)*.4) #0005;background:#f4ead8}
+.plaza-lot-note{position:absolute;left:14%;top:50%;width:72%;text-align:center;font-size:calc(var(--u)*1.02);font-weight:700;line-height:1;color:#fff;text-shadow:0 1px 2px #0008;pointer-events:none}
+.plaza-lot-badge{position:absolute;left:50%;top:79%;transform:translateX(-50%);white-space:nowrap;font-size:calc(var(--u)*1.02);font-weight:700;line-height:1;padding:.32em .7em .28em;border-radius:99px;background:var(--brand-600);color:#fff;box-shadow:0 1px 3px #0004}
+.plaza-lot-badge[data-kind=first]{background:#b04a12}
+.plaza-lot-badge[hidden]{display:none}
+/* 그림 파일이 없을 때 대신 그리는 도형 */
+.plaza-lot.is-drawn::before{content:'';position:absolute;inset:8% 6% 6%;border-radius:5%;border:calc(var(--u)*.2) solid #c99a5b;background:linear-gradient(#f3efe6 0 20%,var(--awning,#e8836a) 20% 42%,#f0cf9a 42% 72%,#dcae6c 72%)}
+.plaza-lot.is-drawn[data-color="1"]{--awning:#9ccb5f}.plaza-lot.is-drawn[data-color="2"]{--awning:#b79ad8}.plaza-lot.is-drawn[data-color="3"]{--awning:#8fc3ea}.plaza-lot.is-drawn[data-color="4"]{--awning:#f2cc55}
+.plaza-lot.is-drawn[data-state=closed]::before{background:linear-gradient(#f3efe6 0 20%,#b9b9bd 20% 42%,#8f8f94 42% 72%,#dcae6c 72%)}
+.plaza-lot.is-drawn[data-state=empty]::before{inset:22% 8% 14%;border-style:dashed;background:#a9c95a}
+.plaza-avatar{position:absolute;aspect-ratio:1;transform:translate(-50%,-95%);pointer-events:none}
+.plaza-avatar[hidden]{display:none}
+.plaza-avatar-fig{position:absolute;inset:0;background-repeat:no-repeat;filter:drop-shadow(0 calc(var(--u)*.2) calc(var(--u)*.25) #0004)}
+.plaza-avatar.is-walking .plaza-avatar-fig{animation:plaza-walk .34s ease-in-out infinite alternate}
+@keyframes plaza-walk{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-5%) rotate(2deg)}}
+.plaza-avatar-tag{position:absolute;left:50%;top:-12%;transform:translateX(-50%);z-index:1;font-size:calc(var(--u)*1.15);font-weight:700;line-height:1;padding:.3em .7em .26em;border-radius:99px;background:var(--brand-900);color:#fff;box-shadow:0 1px 3px #0005}
+.plaza-avatar.is-drawn .plaza-avatar-fig{background-image:none!important;filter:none}
+.plaza-avatar.is-drawn .plaza-avatar-fig::before{content:'';position:absolute;left:32%;top:10%;width:36%;aspect-ratio:1;border-radius:50%;background:#f1cfa6;border:calc(var(--u)*.15) solid #6a4a32}
+.plaza-avatar.is-drawn .plaza-avatar-fig::after{content:'';position:absolute;left:30%;top:46%;width:40%;height:46%;border-radius:30% 30% 12% 12%;background:var(--brand-500)}
+.plaza-arrive{position:absolute;z-index:2000;transform:translateX(-50%);width:calc(var(--u)*30);min-width:216px;max-width:94%;padding:14px 16px 12px;border:1px solid #cdbb9d;border-radius:12px;background:#fffdf6;box-shadow:0 6px 18px #0004;font-size:14px;line-height:1.6;color:var(--brand-900)}
+.plaza-arrive[hidden]{display:none}
+.plaza-arrive-name{display:block;font-size:17px}
+.plaza-arrive p{margin:2px 0 10px}
+.plaza-arrive-actions{display:flex;gap:8px;flex-wrap:wrap}
+.plaza-inside{position:absolute;inset:3%;z-index:3000;margin:0;min-height:0;overflow:auto;padding:20px 26px;border-radius:14px;background:#fffdf6;box-shadow:0 10px 30px #0006}
+.plaza-inside[hidden]{display:none}
+.plaza-inside h3{margin:0;font-size:22px}
+.plaza-inside [data-flow=store-info] img,.plaza-inside .plaza-concept{display:block;max-height:42vh;margin:6px 0}
+.plaza-store-find{display:block;margin-top:6px}
+@media(prefers-reduced-motion:reduce){.plaza-avatar.is-walking .plaza-avatar-fig{animation:none}}

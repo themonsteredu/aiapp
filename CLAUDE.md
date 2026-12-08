@@ -88,6 +88,16 @@
 - **쓴 사람과 고친 사람을 나눈다**: 정정해도 `author_name`은 처음 쓴 사람 그대로, 고친 사람은 `revised_by`·`revised_by_name`(늘 값을 둔다). 담당자 기록인지는 `program_ref`로 가린다(정정본 `entry_kind`는 늘 `revision`). 학생 글의 정정본에는 `author_name`을 넣지 않는다
 - **학생 화면 표시는 모아허브와 같은 규칙이다**: 관찰은 학교 선생님이 아니라 진로 강사가 쓴다 — `진로 강사 관찰`·`강사가 본 나의 강점·흥미`, 제목은 `job.title`(웹앱 이름은 제목이 아니라 `웹앱:` 줄), 쓴 사람 줄 `작성: A · 정정: B`/`정정: B`. 모아랩 `public/career-log-ui.js`(`recordHeading`·`recordDeckLine`·`recordWriter`, 담당자 화면도 `recordWriter`) ↔ 모아허브 `teacher-s-project public/student-accounts.js`(`observationOf`·`writerOf`). 모아허브는 `artifact`를 제목으로 쓰므로 관찰 기록을 `observationOf()`로 가려낸다. **한쪽 문구·규칙을 바꾸면 다른 쪽도 맞춘다** — 설계는 `docs/job-career-log.md` 2026-10-02 항목
 
+## 광장(마을 지도) — 시험 단계, 운영에 켜지 않는다
+
+- 규칙 원본은 `docs/plaza-plan.md`. 광장 경로는 `plazaConfig()`가 값을 줄 때만 등록된다 — **시험 스위치(`PLAZA_ONLINE_TEST=1`)가 꺼진 배포에서는 경로가 0개**이고, 켜도 시험용 DB·브랜치 관문(`lib/plaza-online.js`)을 통과해야 한다 (`test/plaza-online.test.js`)
+- 가게 30칸 좌표·그림 이름·걷는 길은 **`public/plaza-village-config.js` 한 곳**에 있다. 화면은 `public/plaza-village.js`, 자리 계산은 `lib/plaza-village.js`
+- 가게 자리는 자리 번호 순서가 아니라 방마다 섞는다(위치로 학생을 짐작하지 못하게). 새 표 없이 자리 번호에서 계산하며 31번부터는 지도에 자리가 없다
+- 간판 이름은 6자까지 — 서버(`STORE_NAME_MAX`)·입력칸(`maxlength`)·설정 파일(`storeNameMax`)이 같아야 한다
+- 지도에는 학생 이름을 싣지 않는다. `board` 응답의 가게 항목은 `id·name·artwork_name·introduction·photo_url·lot·avatar`뿐이다
+- 지도는 처음 한 번만 만들고 갱신 때는 바뀐 칸만 고친다 — 통째로 다시 그리면 입력 중인 글과 걷는 중인 아바타가 사라진다
+- 화면 확인: `scripts/plaza-village-demo.js <인원> <사진 수> <단계>` (일회용 `plaza_test_*` DB 에서만 돈다)
+
 ## 문구 원칙
 
 랜딩은 외부 시안에서 이식한 것이라 **사실이 아닌 문구가 섞여 있었다.** 문구를 넣거나 시안을 옮길 때 반드시 확인한다.

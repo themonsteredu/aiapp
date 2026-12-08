@@ -65,7 +65,7 @@
 
 | 파일 | 크기 | 용량 |
 |---|---|---|
-| `plaza-village-bg.png` | 1536×1024 (3:2) | 약 3.0MB |
+| `plaza-village-bg.webp` | 1536×1024 (3:2) | 약 0.37MB (2단계에서 webp 로 바꿈) |
 | `shop-coral/green/purple/blue/yellow.png`, `shop-closed.png` | 512×512 (원본 1254) | 각 약 0.22MB |
 | `lot-empty.png` | 512×512 | 약 0.35MB |
 | `avatars.png` | 768×512, 3칸 2줄(한 칸 256) | 약 0.31MB |

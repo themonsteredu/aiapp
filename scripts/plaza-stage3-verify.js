@@ -51,7 +51,7 @@ async function verify({base='http://127.0.0.1:3999',fixture,faults}={}) {
   check((await extra.request('POST',room+'/enter',{...entryBody,seat_order:7})).status===409,'입장 요청 번호 변조 거절');
   const sixth={seat:6,client:extra,joined};people.push(sixth);
   const ideas=await ok(extra.request('POST',room+'/ai',{kind:'ideas',attempt_id:uuid(),customer_id:'gentle',material_ids:['test-a','test-b']}));
-  await ok(extra.request('PUT',room+'/draft',{...people[0].draft,attempt_id:uuid(),idea_id:ideas.output.ideas[0].id,artwork_name:'리허설 작품 6',store_name:'리허설 가게 6'}));
+  await ok(extra.request('PUT',room+'/draft',{...people[0].draft,attempt_id:uuid(),idea_id:ideas.output.ideas[0].id,artwork_name:'리허설 작품 6',store_name:'리허설6'}));
   const oldClient=first.client,re=await issue(first);
   check(re.result.code.replaceAll('-','').length===24&&new Date(re.result.expires_at)-Date.now()<=300000,'96비트 무작위 연결값과 5분 만료');
   check((await oldClient.request('GET',room+'/mine')).status===401,'재발급 즉시 이전 광장 로그인 차단');
@@ -71,7 +71,7 @@ async function verify({base='http://127.0.0.1:3999',fixture,faults}={}) {
   const expired=await issue(people[1]);await db.q("UPDATE plaza_reissues SET expires_at=now()-interval '1 second' WHERE participant_id=$1 AND revoked_at IS NULL",[(await row(2)).id]);
   check((await stranger.request('POST',room+'/claim',{code:expired.result.code,attempt_id:uuid()})).status===400,'만료 연결값 거절');await reconnect(people[1]);
   // Old acknowledgements remain replayable after a newer successful write.
-  const p2=people[1],original=p2.draft,next={...original,attempt_id:uuid(),version:1,store_name:'리허설 두 번째 간판'};
+  const p2=people[1],original=p2.draft,next={...original,attempt_id:uuid(),version:1,store_name:'두번째간판'};
   await ok(p2.client.request('PUT',room+'/draft',next));const delayed=await ok(p2.client.request('PUT',room+'/draft',original));
   check(delayed.duplicate&&(await mine(p2)).draft.content.store_name===next.store_name,'나중에 온 이전 저장 재시도가 최신 간판을 덮어쓰지 않음');
   check((await p2.client.request('PUT',room+'/draft',{...original,store_name:'변조'})).status===409,'오래된 시도 번호도 내용 변조 거절');
@@ -176,7 +176,7 @@ async function verify({base='http://127.0.0.1:3999',fixture,faults}={}) {
   const finished=await ok(large.teacher.request('GET',large.room+'/teacher'));check(finished.counts.record_saved===30&&finished.counts.peer_complete===30&&finished.counts.record_missing===0,'30명 전체 흐름 각각 또래 교류·기록 완료');
   const solo=await prepare({base,fixture:await fixtureRoom('1명 가짜 리허설'),count:1});await phase('paused',solo);await phase('returning',solo);await advance(solo);await phase('exchange',solo);await advance(solo);await phase('reflection',solo);await advance(solo);
   const soloDone=await ok(solo.teacher.request('GET',solo.room+'/teacher'));check(soloDone.counts.peer_complete===0&&soloDone.counts.substitute_complete===1&&soloDone.counts.record_saved===1,'1인 대체 진행 양방향을 분리해 기록');
-  check(faults.aiCalls.every(input=>!JSON.stringify(input).includes('student_uuid')&&!JSON.stringify(input).includes('리허설 가게')&&!JSON.stringify(input).includes('data:image')),'외부 어댑터에 학생·가게·사진·자유 서술 없음');
+  check(faults.aiCalls.every(input=>!JSON.stringify(input).includes('student_uuid')&&!/리허설\d/.test(JSON.stringify(input))&&!JSON.stringify(input).includes('data:image')),'외부 어댑터에 학생·가게·사진·자유 서술 없음');
   const tables=['plaza_operations','plaza_write_receipts','plaza_reissues','plaza_claim_limits'];for(const name of tables){const t=await db.one('SELECT relrowsecurity FROM pg_class WHERE relname=$1',[name]);check(t.relrowsecurity&&!(await db.one("SELECT has_table_privilege('anon',$1,'SELECT') AS allowed",[name])).allowed,'새 표 RLS·익명 조회 차단 '+name);}
   const records=(await db.one('SELECT count(*)::int AS n FROM career_log.records')).n;
   const result={stage:3,status:'passed',checks,records,concurrentClients:30,externalAiCalls:0,adapterCalls:faults.aiCalls.length};console.log(JSON.stringify(result));return result;

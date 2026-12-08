@@ -1,5 +1,6 @@
 /* Native MoaLab screens. No uploaded HTML, localStorage, or student identity in URLs. */
 import {createPlazaStudent} from './plaza-student.js';
+import {createVillage} from './plaza-village.js';
 import {createPlazaRecovery} from './plaza-recovery.js';
 export async function mountPlaza({ roomId, teacher, api, shell, esc }) {
   let disposed = false, terminated = false, busy = false, dirty = false, uncertain = null, timer, stream;
@@ -151,7 +152,9 @@ export async function mountPlaza({ roomId, teacher, api, shell, esc }) {
   function renderStudent(data) {
     state = data;
     if(data.room.stage2) {
-      studentFlow=createPlazaStudent({root,data,request,esc,onDirty:value=>{dirty=value;},onFatal:fatal});
+      studentFlow=createPlazaStudent({root,data,request,esc,onDirty:value=>{dirty=value;},onFatal:fatal,createVillage});
+      // 마을 지도는 첫 갱신(3초)을 기다리지 않고 바로 채운다. 실패하면 다음 갱신이 다시 받는다.
+      void studentFlow.poll().catch(()=>{});
       return;
     }
     const d = data.draft.content;

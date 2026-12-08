@@ -38,7 +38,7 @@ async function verify({base='http://127.0.0.1:3999',fixture}={}) {
     check((await j.request('POST',room+'/ai',{...payload,attempt_id:crypto.randomUUID(),customer_id:'gift'})).status===409,'AI 재호출로 선택 바꾸기 차단');
     const idea=ideas.output.ideas[0];
     const draft={attempt_id:crypto.randomUUID(),version:0,idea_id:idea.id,combination_id:idea.combination_id,introduction_id:idea.introduction_id,
-      artwork_seed_id:'piece',artwork_name:`시험 작품 ${i}`,store_seed_id:'workshop',store_name:`시험 가게 ${i}`};
+      artwork_seed_id:'piece',artwork_name:`시험 작품 ${i}`,store_seed_id:'workshop',store_name:`시험가게${i}`};
     check((await j.request('PUT',room+'/draft',draft)).status===400,'바꾸지 않은 구상 거절');
     draft.introduction_id='guide';
     check((await j.request('PUT',room+'/draft',{...draft,store_name:'작은 공방'})).status===400,'이름 후보 그대로 완료 차단');
@@ -49,7 +49,8 @@ async function verify({base='http://127.0.0.1:3999',fixture}={}) {
   for(let i=0;i<3;i++)await plan(students[i],i);
   const runs=await db.q('SELECT input FROM plaza_ai_runs');check(runs.length===3&&!JSON.stringify(runs).includes('PRIVATE_NOT_FOR_AI')&&!JSON.stringify(runs).includes('forged'),'AI 로그에도 외부 허용 입력만 저장');
   const board=await ok(students[0].request('GET',r+'/board'),'광장 간판');
-  check(board.stores.length===3&&board.stores.every(s=>Object.keys(s).sort().join()===['id','name','artwork_name','introduction','photo_url'].sort().join()),'공개 전시 응답 최소 필드');
+  check(board.stores.length===3&&board.stores.every(s=>Object.keys(s).sort().join()===['id','name','artwork_name','introduction','photo_url','lot','avatar'].sort().join()),'공개 전시 응답 최소 필드');
+  check(Array.isArray(board.preparing)&&board.preparing.every(n=>Number.isInteger(n)&&n>=0&&n<30)&&new Set([...board.preparing,...board.stores.map(s=>s.lot)]).size===board.preparing.length+3&&!/seat_order|display_name|student_uuid/.test(JSON.stringify(board)),'마을 자리에는 자리 번호·이름·학생 번호가 없다');
   check((await ok(students[0].request('GET',r+`/board?since=${board.version}`),'변경 조회')).unchanged,'변경 없음 응답');
   check((await db.one('SELECT count(*)::int AS n FROM career_log.records')).n===0,'구상은 장기 기록 0건');
   check((await students[0].request('POST','/api/career-log/records',{deck_id:fixture.deckId,attempt_id:crypto.randomUUID(),process:'위조',reflection:'위조'})).status===409,'일반 기록 우회 차단 유지');
