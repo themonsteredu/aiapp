@@ -31,7 +31,8 @@ async function main(){
       let dataUrl=fallback;if(photoDir)try{dataUrl=(await fs.readFile(path.join(photoDir,String(p.seat_order).padStart(2,'0')+'.txt'),'utf8')).trim();}catch{}
       const capture_id=crypto.randomUUID();
       await ok(teacher.request('POST',room+'/photos',{capture_id,participant_id:p.id,target_version:p.target_version}));
-      await ok(teacher.request('PUT',room+'/photos/'+capture_id,{data_url:dataUrl,target_version:p.target_version}));
+      let thumb;if(photoDir)try{thumb=(await fs.readFile(path.join(photoDir,String(p.seat_order).padStart(2,'0')+'.thumb.txt'),'utf8')).trim();}catch{}
+      await ok(teacher.request('PUT',room+'/photos/'+capture_id,{data_url:dataUrl,...(thumb?{thumb_url:thumb}:{}),target_version:p.target_version}));
     }
     await advance(group);}
   if(stop>=3)await phase('exchange');

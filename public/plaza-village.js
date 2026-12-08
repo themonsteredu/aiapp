@@ -105,7 +105,7 @@ export function createVillage({ host, esc, describe, onEnter }) {
     const [, shelf, sign, note, tag] = lot.el.children;
     sign.textContent = store?.name || '';
     note.textContent = state === 'closed' ? '준비 중' : '';
-    shelf.innerHTML = state === 'open' ? `<img src="${esc(store.photo_url)}" alt="">` : '';
+    shelf.innerHTML = state === 'open' ? `<img src="${esc(store.photo_url)}?size=thumb" alt="">` : '';
     tag.hidden = !badge; tag.textContent = badge; tag.dataset.kind = mine ? 'mine' : 'first';
     lot.el.dataset.store = store?.id || '';
     lot.el.setAttribute('aria-label', state === 'empty' ? '빈 터' : `${badge ? badge + ' · ' : ''}${store?.name || '이름을 짓는 중인 가게'} · ${state === 'open' ? '영업 중' : '준비 중'}`);

@@ -24,6 +24,8 @@ CREATE TABLE plaza_photo_blobs (
   data bytea NOT NULL CHECK (octet_length(data) BETWEEN 32 AND 675000),
   digest text NOT NULL,
   bytes integer NOT NULL,
+  -- 진열용 작은 사진. 같은 줄에 있어 원본을 지우면 함께 지워진다.
+  thumb bytea CHECK (thumb IS NULL OR octet_length(thumb) BETWEEN 32 AND 40000),
   created_at timestamptz NOT NULL DEFAULT now(),
   CHECK (digest = encode(sha256(data), 'hex') AND bytes = octet_length(data))
 );

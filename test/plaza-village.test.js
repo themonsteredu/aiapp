@@ -38,3 +38,20 @@ test('광장 지도 화면 코드에는 학생 이름을 그리는 자리가 없
   const src=fs.readFileSync(path.join(__dirname,'../public/plaza-village.js'),'utf8');
   assert.ok(!/display_name|student_name|\.username/.test(src));
 });
+test('작은 사진은 긴 변 240·40,000바이트까지만 받고, 파일 저장소에서 원본과 함께 지워진다',async()=>{
+  const os=require('node:os'),fsp=require('node:fs/promises');
+  const {thumbInput,jpegInput,localTestStorage}=require('../lib/plaza-storage');
+  const read=f=>fs.readFileSync(path.join(__dirname,'fixtures',f),'utf8');
+  const thumb=thumbInput(read('plaza-thumb.txt'));assert.ok(thumb.width<=240&&thumb.bytes<=40000);
+  assert.throws(()=>thumbInput(read('plaza-thumb-too-big.txt')),e=>e.status===400);
+  const root=await fsp.realpath(await fsp.mkdtemp(path.join(os.tmpdir(),'plaza-thumb-'))),testId='11111111-1111-4111-8111-111111111111';
+  await fsp.writeFile(path.join(root,'.plaza-test-store.json'),JSON.stringify({testId,purpose:'stage1-local-test'}));
+  const store=localTestStorage({storageRoot:root,testId,stage4:true}),image=jpegInput(read('plaza-photo.txt'));
+  const a='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg',b='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg';
+  await store.put(a,image,thumb);await store.put(b,image);
+  assert.deepEqual(await store.readThumb(a),thumb.buffer);assert.equal(await store.readThumb(b),null);
+  assert.deepEqual((await store.inventory()).keys,[a,b]);assert.equal((await store.inventory()).unrecognized_count,0);
+  await store.removeVerified(a);
+  assert.ok(await store.absent(a));assert.ok(!(await fsp.readdir(root)).some(n=>n.startsWith(a)));
+  await fsp.rm(root,{recursive:true,force:true});
+});

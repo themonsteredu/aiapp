@@ -8,7 +8,7 @@ function installFaults(){
   const mod=require('../lib/plaza-storage');
   for(const name of ['localTestStorage','pgTestStorage']){const original=mod[name];mod[name]=(...args)=>{const store=original(...args);return {...store,
     async removeVerified(key){if(faults.remove==='fail')throw new Error('synthetic delete failure');if(faults.remove==='lie')return {verified:true};return store.removeVerified(key);},
-    async put(key,image){await store.put(key,image);if(faults.photo==='pause'){faults.started?.();await new Promise(r=>{faults.resume=r;});}}
+    async put(key,image,thumb){await store.put(key,image,thumb);if(faults.photo==='pause'){faults.started?.();await new Promise(r=>{faults.resume=r;});}}
   };};}
   return faults;
 }
@@ -58,9 +58,20 @@ async function verify({base='http://127.0.0.1:3999',fixture,faults}={}) {
   check(recovered.privacy.record_choice==='no-record'&&recovered.duplicate&&await count('career_log.students')===1,'기기 교체·응답 유실 후 비기록 선택과 UUID 미생성 유지');
   const dataUrl=await fs.readFile(path.join(__dirname,'../test/fixtures/plaza-photo.txt'),'utf8');
   const buffer=require('../lib/plaza-storage').jpegInput(dataUrl).buffer;
-  async function capture(seat,upload=true){const p=await row(seat),id=uuid();await ok(teacher.request('POST',room+'/photos',{capture_id:id,participant_id:p.id,target_version:p.target_version}));if(upload)await ok(teacher.request('PUT',room+'/photos/'+id,{data_url:dataUrl,target_version:p.target_version}));const o=await db.one('SELECT object_key FROM plaza_photo_objects WHERE photo_id=$1',[id]);return {id,key:o.object_key,target_version:p.target_version};}
+  // 진열용 작은 사진: 원본과 함께 저장되고 함께 지워진다.
+  const thumbUrl=await fs.readFile(path.join(__dirname,'../test/fixtures/plaza-thumb.txt'),'utf8'),thumbBig=await fs.readFile(path.join(__dirname,'../test/fixtures/plaza-thumb-too-big.txt'),'utf8');
+  const thumbBuffer=require('../lib/plaza-storage').thumbInput(thumbUrl).buffer;
+  const thumbPresent=async key=>pgStore?!!(await db.one('SELECT thumb FROM plaza_photo_blobs WHERE object_key=$1',[key]))?.thumb:!!await fs.stat(path.join(config.storageRoot,key+'.thumb')).catch(()=>null);
+  check((await db.one('SELECT count(*)::int AS n FROM plaza_photo_objects o JOIN plaza_photos f ON f.id=o.photo_id WHERE f.participant_id=$1',[p1.id])).n===0&&(pgStore?(await count('plaza_photo_blobs'))===0:!(await fs.readdir(config.storageRoot)).some(n=>/\.jpg/.test(n))),'사진 없이 참여하는 학생은 원본도 작은 사진도 저장 0건');
+  async function capture(seat,upload=true){const p=await row(seat),id=uuid();await ok(teacher.request('POST',room+'/photos',{capture_id:id,participant_id:p.id,target_version:p.target_version}));if(upload)await ok(teacher.request('PUT',room+'/photos/'+id,{data_url:dataUrl,thumb_url:thumbUrl,target_version:p.target_version}));const o=await db.one('SELECT object_key FROM plaza_photo_objects WHERE photo_id=$1',[id]);return {id,key:o.object_key,target_version:p.target_version};}
   const old=await capture(2),fresh=await capture(2),pending=await capture(2,false);
   const temp=`${pending.key}.${uuid()}.tmp`;await plant(temp,buffer);
+  check(await thumbPresent(old.key)&&await thumbPresent(fresh.key),'작은 사진은 원본과 같은 자리에 저장');
+  {const small=await people[1].client.request('GET',room+'/photos/'+fresh.id+'?size=thumb'),full=await people[1].client.request('GET',room+'/photos/'+fresh.id);
+    check(small.status===200&&Buffer.compare(small.data,thumbBuffer)===0&&Buffer.compare(full.data,buffer)===0,'진열대는 작은 사진을, 가게 안은 원본을 받는다');
+    await ok(teacher.request('PUT',room+'/photos/'+fresh.id,{data_url:dataUrl,thumb_url:dataUrl,target_version:fresh.target_version}));
+    check(Buffer.compare((await people[1].client.request('GET',room+'/photos/'+fresh.id+'?size=thumb')).data,thumbBuffer)===0,'다시 보내도 작은 사진은 바뀌지 않는다');
+    check((await teacher.request('PUT',room+'/photos/'+pending.id,{data_url:dataUrl,thumb_url:thumbBig,target_version:pending.target_version})).status===400&&!await present(pending.key),'큰 작은 사진은 거절하고 원본도 저장하지 않는다');}
   check((await people[1].client.request('GET',room+'/photos/'+fresh.id)).status===200,'비기록 학생도 별도 사진 허용 시 전시 가능');
   const p2=await row(2);
   check((await teacher.request('POST',room+'/photo-move',{capture_id:fresh.id,participant_id:p1.id,source_version:p2.target_version,target_version:p1.target_version,confirm:true,attempt_id:uuid()})).data.code==='photo_declined','사진 미동의 대상으로 옮기기 차단');
@@ -74,6 +85,7 @@ async function verify({base='http://127.0.0.1:3999',fixture,faults}={}) {
   faults.remove=null;const removed=await ok(people[1].client.request('POST',room+'/photo-choice',withdrawal));
   check(removed.purge.status==='verified'&&removed.purge.items.length===3,'현재본·재촬영 이전본·예약 임시본 파기 검증');
   for(const file of [old.key,fresh.key,temp])check(!await present(file),'파일 실제 부재 '+file.slice(-4));
+  check(!await thumbPresent(old.key)&&!await thumbPresent(fresh.key),'사진 철회 파기 때 작은 사진도 함께 부재');
   check(removed.purge.whole_system_complete===false,'백업·원본 미확인 상태에서 전체 파기 완료 금지');
   await db.q('UPDATE plaza_participants SET photo_allowed=true WHERE id=$1',[p2.id]);
   check(!(await mine(people[1])).privacy.photo_allowed,'선택 전 DB 복원에도 사진 철회 유지');
@@ -92,7 +104,7 @@ async function verify({base='http://127.0.0.1:3999',fixture,faults}={}) {
   await new Promise(r=>setTimeout(r,25));check(!withdrawalDone,'업로드 중 파기 완료 처리 선행 금지');
   faults.photo=null;faults.resume();await ok(upload);await ok(concurrent);
   check(await storage.absent(race.key),'지연 업로드도 파기 뒤 파일 재생성 없음');
-  const retained=await capture(4);
+  const retained=await capture(4);check(await thumbPresent(retained.key),'보관 중인 사진의 작은 사진 존재');
   const state=async name=>{const r=await info();return ok(teacher.request('POST',room+'/state',{state:name,version:r.room.version,participant_ids:r.participants.map(p=>p.id),reason:'가짜 시험 종료'}));};
   await state('paused');await state('returning');await advance(group);await state('exchange');await advance(group);await state('reflection');await advance(group);
   check((await mine(people[0])).privacy.activity_completed_at&&(await mine(people[1])).privacy.activity_completed_at,'비기록 학생도 구상·제작·교류·성찰 후 완료');
@@ -123,6 +135,7 @@ async function verify({base='http://127.0.0.1:3999',fixture,faults}={}) {
   check((await teacher.request('GET',room+'/teacher')).status===410,'수업 파기 실패 중 일반 조회 차단');
   faults.remove=null;const purged=await ok(admin.request('POST',maint+`/jobs/${interrupted.id}/retry`,{}));
   check(await storage.absent(retained.key),'관리자 재시도로 수업 사진 실파일 파기');
+  check(!await thumbPresent(retained.key),'보관 기간이 끝난 파기 때 작은 사진도 함께 부재');
   check(purged.status==='verified'&&!purged.whole_system_complete,'광장 범위 삭제 검증과 전체 시스템 범위 구분');
   for(const table of ['plaza_participants','plaza_drafts','plaza_activities','plaza_ai_runs','plaza_visits','plaza_record_receipts','plaza_write_receipts','plaza_reissues','plaza_device_grants','plaza_events','plaza_operations'])check(await count(table)===0,table+' 실제 삭제');
   check(JSON.stringify(await db.q('SELECT * FROM career_log.records ORDER BY id'))===originalRecords,'기존 진로기록 원본 바이트 유지');

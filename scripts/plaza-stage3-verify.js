@@ -7,9 +7,9 @@ const uuid=()=>crypto.randomUUID();
 function installFaults(){
   const faults={ai:'fail',photo:null,aiCalls:[],photoStarted:null,photoResume:null,aiStarted:null,aiResume:null};
   const mod=require('../lib/plaza-storage');
-  for(const name of ['localTestStorage','pgTestStorage']){const original=mod[name];mod[name]=(...args)=>{const store=original(...args);return {...store,async put(key,image){
+  for(const name of ['localTestStorage','pgTestStorage']){const original=mod[name];mod[name]=(...args)=>{const store=original(...args);return {...store,async put(key,image,thumb){
     if(faults.photo==='fail')throw new Error('simulated storage interruption');
-    await store.put(key,image);
+    await store.put(key,image,thumb);
     if(faults.photo==='after-write')throw new Error('simulated acknowledgement loss');
     if(faults.photo==='pause'){faults.photoStarted?.();await new Promise(resolve=>{faults.photoResume=resolve;});}
   }};};}

@@ -230,8 +230,8 @@ export async function mountPlaza({ roomId, teacher, api, shell, esc }) {
     item.sending = true; item.failed = false; item.status = '전송 중'; renderQueue(state.photos);
     try {
       await request('POST','/photos', { capture_id: item.id, participant_id: item.target.id, target_version: item.target.target_version });
-      await request('PUT', `/photos/${item.id}`, { data_url: item.data,target_version:item.target.target_version });
-      item.status = '서버 저장 완료'; item.data = null;
+      await request('PUT', `/photos/${item.id}`, { data_url: item.data,...(item.thumb?{thumb_url:item.thumb}:{}),target_version:item.target.target_version });
+      item.status = '서버 저장 완료'; item.data = null; item.thumb = null;
     } catch (error) { item.failed = true; item.status = error.status && error.status < 500 ? '다시 보내기 전 확인 필요' : '저장 확인 필요'; message(error.message); }
     finally { item.sending = false; if (!disposed) { renderQueue(state.photos); await revalidate(); } }
   }
@@ -262,7 +262,12 @@ export async function mountPlaza({ roomId, teacher, api, shell, esc }) {
       let data = canvas.toDataURL('image/jpeg',0.75);
       if (data.length > 900023) data = canvas.toDataURL('image/jpeg',0.45);
       if (data.length > 900023) throw new Error('사진이 너무 큽니다. 조금 더 단순한 배경에서 찍어 주세요.');
-      const item = { id: crypto.randomUUID(), target, data, status: '촬영됨', failed: false };
+      // 진열용 작은 사진(긴 변 200). 지도 진열대는 이것만 받는다.
+      const small = document.createElement('canvas'), sr = Math.min(1, 200 / Math.max(canvas.width, canvas.height));
+      small.width = Math.max(1, Math.round(canvas.width * sr)); small.height = Math.max(1, Math.round(canvas.height * sr));
+      small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
+      const thumb = small.toDataURL('image/jpeg', 0.7);
+      const item = { id: crypto.randomUUID(), target, data, thumb, status: '촬영됨', failed: false };
       queue.push(item); renderQueue(state.photos); selectTarget(participants.findIndex(p => p.id === target.id) + 1);
       void upload(item);
     } catch (error) { message(error.message); }
