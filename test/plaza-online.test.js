@@ -14,7 +14,7 @@ function env(extra = {}) {
   return {
     PLAZA_ONLINE_TEST: '1', VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_TARGET_ENV: 'preview',
     VERCEL_GIT_COMMIT_REF: online.ONLINE_BRANCH,
-    VERCEL_BRANCH_URL: 'aiapp-git-feat-plaza-online-test-20261005-themonsteredu.vercel.app',
+    VERCEL_BRANCH_URL: 'aiapp-git-claude-bold-brown-telrpi-themonsteredu.vercel.app',
     PLAZA_STAGE1_TEST: '1', PLAZA_STAGE2_TEST: '1', PLAZA_STAGE3_TEST: '1', PLAZA_STAGE4_TEST: '1', PLAZA_STAGE5_TEST: '1',
     PLAZA_SYNTHETIC_KIT: '1', PLAZA_TEST_ID: crypto.randomUUID(), SUPERADMIN_PASSWORD: 'a-long-test-password',
     PLAZA_ONLINE_DATABASE_URL: `postgresql://postgres.${REF}:secret@aws-1-ap-northeast-2.pooler.supabase.com:6543/postgres`,
@@ -29,7 +29,7 @@ test('online test mode opens only for the one Preview branch and the disposable 
   const gate = online.onlineGate(env());
   assert.equal(gate.ok, true);
   assert.equal(gate.projectRef, REF);
-  assert.equal(gate.publicOrigin, 'https://aiapp-git-feat-plaza-online-test-20261005-themonsteredu.vercel.app');
+  assert.equal(gate.publicOrigin, 'https://aiapp-git-claude-bold-brown-telrpi-themonsteredu.vercel.app');
   assert.ok(!gate.databaseUrl.includes(online.PRODUCTION_REF));
   assert.equal(online.entryBlocked(env()), null);
   assert.equal(online.active(env()), true);
@@ -159,7 +159,7 @@ test('online plaza config always uses the database photo store and the synthetic
 test('online record QR uses the checked Preview origin, never a port or supplied host', () => {
   const id = crypto.randomUUID();
   const url = new URL(cardUrl(id, '443@outside.invalid', env()));
-  assert.equal(url.origin, 'https://aiapp-git-feat-plaza-online-test-20261005-themonsteredu.vercel.app');
+  assert.equal(url.origin, 'https://aiapp-git-claude-bold-brown-telrpi-themonsteredu.vercel.app');
   assert.equal(url.hash, `#/plaza-record/${id}`);
   assert.throws(() => cardUrl(id, 3999, env({ PLAZA_ONLINE_DATABASE_URL: undefined })));
 });

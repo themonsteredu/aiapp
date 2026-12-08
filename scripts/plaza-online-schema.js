@@ -16,6 +16,10 @@ async function appSchema() {
   const { Pool } = require('pg');
   const statements = [];
   Pool.prototype.query = async function capture(sql, params) {
+    // 스키마 판 확인(app_schema_state)에는 '아직 없음'으로 답해야 init() 이 DDL 을 끝까지 돈다.
+    if (/FROM app_schema_state WHERE fingerprint/.test(sql)) return { rows: [] };
+    // DDL 앞에 붙는 advisory lock 한 줄은 떼고 본문만 남긴다.
+    sql = sql.replace(/^SELECT pg_advisory_xact_lock\(\d+\);\n/, '');
     if ((!params || !params.length) && !/^(SELECT|INSERT|UPDATE|DELETE)\b/i.test(sql.trim())) statements.push(sql.trim().replace(/;\s*$/, ''));
     // Pretend every seed row already exists so init() only walks its DDL.
     return { rows: [{ c: 1, id: 1 }] };
