@@ -4,6 +4,13 @@
 대상: Vercel `aiapp` 프로젝트의 **이 브랜치 Preview 하나**와 Supabase 시험 프로젝트 `aiapp-plaza-test`(`yxnenjtmuvdlfxnwxecp`, 조직 `girls102`, 서울)
 목적: 4·5단계의 로컬 시험을 실제 인터넷 주소에서 가짜 참여자로 다시 해 보기. 실제 학생·운영 배포가 아니다.
 
+> **2026-12-08 시험 환경 교체.** 예전 시험 DB(`yxnenjtmuvdlfxnwxecp`)에 더 이상 닿지 않아 새로 만들었다.
+> - 브랜치: `claude/bold-brown-telrpi` (예전 `feat/plaza-online-test-20261005`)
+> - 시험 DB: Supabase `TEST-ONLY-aiapp-plaza-village` (`hjoyxymbrgomaobvicyx`, 조직 `themonsteredu`, 서울, 유료 — 시간 단위 과금)
+> - 바꾼 규칙은 세 곳뿐이다: `lib/plaza-online.js`의 허용 브랜치·허용 시험 DB 번호, `db/plaza-stage1.sql`의 같은 번호. 운영 DB 주소 거절과 시험 표식 확인은 그대로다.
+> - 아래 본문의 예전 브랜치·프로젝트 이름은 당시 기록이다. 절차는 같고 이름만 위 값으로 읽는다.
+> - **지우는 방법**: ① Supabase → `TEST-ONLY-aiapp-plaza-village` → Project Settings → General → Delete project ② Vercel → aiapp → Settings → Environment Variables 에서 브랜치 `claude/bold-brown-telrpi` 전용 값(`PLAZA_*`, `SUPERADMIN_PASSWORD`) 삭제 ③ `vercel.json`의 이 브랜치 배포를 다시 `false`로.
+
 `plaza-plan.md`의 규칙은 그대로다. 운영 DB(`vypnobpmyadtcvxhtagn`)와 기존 미디어 버킷은 쓰지 않는다. `lib/db.js` 자동 적용 목록에 광장 표를 넣지 않는다. main·운영 브랜치에 합치지 않는다. 실제 키트가 확인되지 않았으므로 가짜 키트 카드로만 진행한다.
 
 ## 어떻게 켜지고 어떻게 멈추나
