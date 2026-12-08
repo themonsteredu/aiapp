@@ -7,8 +7,7 @@
       "feat/plaza-stage3-20261004": false,
       "feat/plaza-stage4-20261004": false,
       "feat/plaza-stage5-20261004": false,
-      "feat/plaza-activity-flow-20261005": false,
-      "claude/bold-brown-telrpi": false } },
+      "feat/plaza-activity-flow-20261005": false } },
   "rewrites": [
     { "source": "/info", "destination": "/info.html" },
     { "source": "/clickon", "destination": "/clickon.html" },
