@@ -13,7 +13,8 @@ const env={PLAZA_STAGE1_TEST:'1',DATABASE_URL:'postgresql://test@127.0.0.1:55432
 
 test('광장은 기본 비활성이고 시험 표식·로컬 DB·별도 사진 경로가 모두 필요하다',()=>{
   assert.equal(plazaConfig({}),null);assert.equal(plazaConfig(env).testId,id);
-  for(const patch of [{VERCEL:'1'},{DATABASE_URL:'postgresql://test@production.example/plaza_test_disposable'},
+  {const e=console.error;console.error=()=>{};try{assert.equal(plazaConfig({...env,VERCEL:'1'}),null,'Vercel 배포에서는 광장만 닫는다');}finally{console.error=e;}}
+  for(const patch of [{DATABASE_URL:'postgresql://test@production.example/plaza_test_disposable'},
     {DATABASE_URL:'postgresql://test@127.0.0.1/postgres'}, {PLAZA_TEST_ID:''},
     {PLAZA_TEST_STORAGE_DIR:path.resolve(__dirname,'../public/photos')}]) assert.throws(()=>plazaConfig({...env,...patch}));
 });

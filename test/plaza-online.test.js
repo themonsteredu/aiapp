@@ -94,14 +94,52 @@ test('production deployments ignore leaked online settings instead of switching 
   assert.equal(online.onlineGate({}).reason, 'not_requested');
 });
 
-test('a Vercel run of this branch that is not production stops when the online flag is missing', () => {
-  for (const extra of [{ PLAZA_ONLINE_TEST: undefined }, { PLAZA_ONLINE_TEST: 'yes' }, { PLAZA_ONLINE_TEST: undefined, VERCEL_ENV: undefined, VERCEL_TARGET_ENV: undefined }]) {
-    assert.equal(online.requested(env(extra)), true);
-    assert.ok(online.entryBlocked(env({ ...extra, PLAZA_ONLINE_DATABASE_URL: undefined })));
-    assert.throws(() => plazaConfig(env({ ...extra, PLAZA_ONLINE_DATABASE_URL: undefined })));
+test('시험 스위치가 꺼진 배포는 평소대로 돌고 광장은 열리지 않는다', () => {
+  const quiet = fn => { const original = console.error; console.error = () => {}; try { return fn(); } finally { console.error = original; } };
+  const prodDb = `postgresql://postgres.${online.PRODUCTION_REF}:x@aws-1-ap-northeast-2.pooler.supabase.com:6543/postgres`;
+  const deployments = [
+    { VERCEL: '1', VERCEL_ENV: 'production', DATABASE_URL: prodDb },
+    { VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'some/other-work', DATABASE_URL: prodDb },
+    // 스위치 없이 광장 단계 값만 새어 들어온 배포 (운영·미리보기)
+    env({ PLAZA_ONLINE_TEST: undefined }),
+    env({ PLAZA_ONLINE_TEST: 'yes' }),
+    env({ PLAZA_ONLINE_TEST: undefined, VERCEL_ENV: 'production', VERCEL_TARGET_ENV: 'production' }),
+    // 스위치가 운영 배포에 새어 들어온 경우
+    env({ VERCEL_ENV: 'production', VERCEL_TARGET_ENV: 'production' }),
+  ];
+  for (const e of deployments) {
+    assert.equal(quiet(() => online.entryBlocked(e)), null, '사이트는 멈추지 않는다');
+    assert.equal(online.active(e), false);
+    assert.equal(quiet(() => plazaConfig(e)), null, '광장은 등록되지 않는다');
   }
-  assert.equal(online.requested({ VERCEL: '1', VERCEL_ENV: 'production', DATABASE_URL: 'x' }), false);
   assert.equal(online.requested({ DATABASE_URL: 'postgres://u@127.0.0.1/plaza_test_x' }), false);
+});
+
+test('시험 스위치를 켠 배포는 관문을 통과하지 못하면 멈추고, 운영 DB 주소로는 광장이 열리지 않는다', () => {
+  const prodDb = `postgresql://postgres.${online.PRODUCTION_REF}:x@aws-1-ap-northeast-2.pooler.supabase.com:6543/postgres`;
+  for (const extra of [{ PLAZA_ONLINE_DATABASE_URL: undefined }, { PLAZA_ONLINE_DATABASE_URL: prodDb }, { VERCEL_GIT_COMMIT_REF: 'some/other-work' }]) {
+    assert.ok(online.entryBlocked(env(extra)));
+    assert.throws(() => plazaConfig(env(extra)));
+  }
+});
+
+test('시험 스위치가 꺼진 배포를 실제로 띄우면 광장 주소는 없는 주소이고 설정 응답에도 광장이 꺼져 있다', () => {
+  // DB 에 닿지 않는 주소로 서버 모듈만 읽어, 등록된 경로와 설정 응답을 본다.
+  const script = `
+    const api = require('./lib/api.js');
+    const { plazaConfig } = require('./lib/plaza-config');
+    process.stdout.write('\\n' + JSON.stringify({ config: plazaConfig(), routes: api.routes.filter(r => /plaza/.test(String(r.pattern))).length, total: api.routes.length }));
+    process.exit(0);`;
+  for (const extra of [{}, { PLAZA_STAGE1_TEST: '1', PLAZA_STAGE2_TEST: '1', PLAZA_STAGE3_TEST: '1', PLAZA_STAGE4_TEST: '1', PLAZA_STAGE5_TEST: '1', PLAZA_TEST_ID: crypto.randomUUID() }]) {
+    for (const VERCEL_ENV of ['production', 'preview']) {
+      const out = execFileSync(process.execPath, ['--no-warnings', '-e', script], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+        env: { PATH: process.env.PATH, VERCEL: '1', VERCEL_ENV, DATABASE_URL: 'postgresql://postgres.' + online.PRODUCTION_REF + ':x@127.0.0.1:6543/postgres', ...extra } });
+      const seen = JSON.parse(out.trim().split('\n').pop());
+      assert.equal(seen.config, null);
+      assert.equal(seen.routes, 0, '광장 API 경로가 하나도 등록되지 않는다');
+      assert.ok(seen.total > 50);
+    }
+  }
 });
 
 test('online plaza config always uses the database photo store and the synthetic kit', () => {
@@ -142,7 +180,7 @@ test('blocked online deployment answers 503 for every API and reports only the r
 });
 
 test('a blocked online entry point never loads the API or opens the database module', () => {
-  for (const [entry, extra] of [['server.js', {}], ['api/index.js', {}], ['api/index.js', { PLAZA_ONLINE_TEST: undefined }]]) {
+  for (const [entry, extra] of [['server.js', {}], ['api/index.js', {}]]) {
     const script = `const Module=require('node:module'),load=Module._load;Module._load=function(r,...a){if(/lib[\\\\/](api|db)(\\.js)?$/.test(r))throw new Error('loaded '+r);return load.call(this,r,...a)};
       require(${JSON.stringify(path.join(root, entry))});process.stdout.write('not loaded');process.exit(0);`;
     const childEnv = Object.fromEntries(Object.entries({ ...env({ PLAZA_ONLINE_DATABASE_URL: undefined, ...extra }), PORT: '0', PATH: process.env.PATH }).filter(([, v]) => v !== undefined));

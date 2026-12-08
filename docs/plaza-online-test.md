@@ -8,7 +8,7 @@
 
 ## 어떻게 켜지고 어떻게 멈추나
 
-`PLAZA_ONLINE_TEST=1`이거나 이 코드가 운영이 아닌 Vercel 배포에서 돌면(이 브랜치는 합치지 않으므로 스위치가 빠진 Preview도 여기에 해당), `lib/plaza-online.js`가 서버 입구(`server.js`, `api/index.js`)에서 `lib/api.js`·`lib/db.js`를 읽기 **전에** 아래를 모두 확인한다. 하나라도 어긋나면 DB에 연결하지 않고, 모든 API가 503을 낸다. `GET /api/deployment-status`만 어긋난 항목의 코드(예: `database_url_missing`)를 알려 준다.
+(2026-12-08 변경: 시험 스위치를 켠 배포에만 적용한다. 스위치가 꺼진 배포는 평소대로 돌고 광장은 아예 등록되지 않는다 — `test/plaza-online.test.js`.) `PLAZA_ONLINE_TEST=1`이면, `lib/plaza-online.js`가 서버 입구(`server.js`, `api/index.js`)에서 `lib/api.js`·`lib/db.js`를 읽기 **전에** 아래를 모두 확인한다. 하나라도 어긋나면 DB에 연결하지 않고, 모든 API가 503을 낸다. `GET /api/deployment-status`만 어긋난 항목의 코드(예: `database_url_missing`)를 알려 준다.
 
 | 확인 | 내용 |
 |---|---|

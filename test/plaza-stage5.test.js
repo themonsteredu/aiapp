@@ -34,5 +34,5 @@ test('stage5 remains unavailable outside complete disposable-local stage4 enviro
   assert.equal(plazaConfig({PLAZA_STAGE5_TEST:'1'}),null);
   const env={PLAZA_STAGE1_TEST:'1',PLAZA_STAGE2_TEST:'1',PLAZA_STAGE3_TEST:'1',PLAZA_STAGE5_TEST:'1',DATABASE_URL:'postgres://test@127.0.0.1/plaza_test_stage5',PLAZA_TEST_ID:crypto.randomUUID(),PLAZA_TEST_STORAGE_DIR:'/tmp/plaza-stage5-test'};
   assert.throws(()=>plazaConfig(env),/4단계/);env.PLAZA_STAGE4_TEST='1';assert.equal(plazaConfig(env).stage5,true);
-  assert.throws(()=>plazaConfig({...env,VERCEL:'1'}));assert.throws(()=>plazaConfig({...env,DATABASE_URL:'postgres://test@remote/plaza_test_stage5'}));
+  {const e=console.error;console.error=()=>{};try{assert.equal(plazaConfig({...env,VERCEL:'1'}),null);}finally{console.error=e;}}assert.throws(()=>plazaConfig({...env,DATABASE_URL:'postgres://test@remote/plaza_test_stage5'}));
 });
