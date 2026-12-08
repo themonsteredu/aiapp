@@ -54,7 +54,9 @@ test('비공개 시험 사진 파일은 재시도에도 하나이고 다른 내�
 
 test('5분 인증 갱신은 같은 참여자의 광장 입력 화면을 보존하고 권한 변화 때 다시 라우팅한다',async()=>{
   const vm=require('node:vm');const app=await fs.readFile(path.join(__dirname,'../public/app.js'),'utf8');
-  const source=app.slice(app.indexOf('async function refreshMe()'),app.indexOf('/* ---------------- 주간',app.indexOf('async function refreshMe()')));
+  // refreshMe 는 접근 판정이 바뀔 때만 다시 그린다 — 실제 accessKey() 를 함께 읽는다
+  const keyAt=app.indexOf('function accessKey()');
+  const source=app.slice(keyAt,app.indexOf('\n}\n',keyAt)+3)+app.slice(app.indexOf('async function refreshMe()'),app.indexOf('/* ---------------- 주간',app.indexOf('async function refreshMe()')));
   for(const change of ['same','user','blocked','agreement','password']){
     let navigation=0,revalidation=0;
     const user={id:7,role:'student',mustChangePassword:change==='password'};

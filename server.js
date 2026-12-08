@@ -20,13 +20,16 @@ const MIME = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
+  '.mp4': 'video/mp4',
 };
 
 function serveStatic(res, pathname) {
-  // '/' 는 AI연구소 홈페이지(index.html), '/class' 이하는 플랫폼 SPA(app.html).
+  // '/' 는 AI연구소 홈페이지(index.html), '/info' 는 프로그램 소개(info.html),
+  // '/clickon' 이하는 클릭온(ai-data)을 메뉴 아래에 띄우는 clickon.html, '/class' 이하는 플랫폼 SPA(app.html).
   // vercel.json 의 rewrites 와 같은 규칙을 로컬·타 호스팅에서도 그대로 재현한다.
   const isClass = pathname === '/class' || pathname.startsWith('/class/');
-  let file = pathname === '/' ? '/index.html' : isClass ? '/app.html' : pathname;
+  const isClickOn = pathname === '/clickon' || pathname.startsWith('/clickon/');
+  let file = pathname === '/' ? '/index.html' : pathname === '/info' ? '/info.html' : isClickOn ? '/clickon.html' : isClass ? '/app.html' : pathname;
   const full = path.join(PUBLIC_DIR, path.normalize(file));
   if (!full.startsWith(PUBLIC_DIR) || !fs.existsSync(full) || !fs.statSync(full).isFile()) {
     // 알 수 없는 경로는 홈페이지로
@@ -35,9 +38,11 @@ function serveStatic(res, pathname) {
     return res.end(fs.readFileSync(index));
   }
   const ext = path.extname(full).toLowerCase();
+  // 공개 홍보 이미지만 짧게 캐시한다. 수업 HTML, 스크립트와 API는 즉시 갱신한다.
+  const isBrandImage = pathname.startsWith('/brand/') && ['.jpg', '.jpeg', '.png', '.svg'].includes(ext);
   res.writeHead(200, {
     'Content-Type': MIME[ext] || 'application/octet-stream',
-    'Cache-Control': 'no-store',
+    'Cache-Control': isBrandImage ? 'public, max-age=60, s-maxage=300' : 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
   });
@@ -93,3 +98,4 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`진로교육 웹앱 플랫폼 실행 중: http://localhost:${PORT}`);
 });
+
