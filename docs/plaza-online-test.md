@@ -9,6 +9,7 @@
 > - 시험 DB: Supabase `TEST-ONLY-aiapp-plaza-village` (`hjoyxymbrgomaobvicyx`, 조직 `themonsteredu`, 서울, 유료 — 시간 단위 과금)
 > - 바꾼 규칙은 세 곳뿐이다: `lib/plaza-online.js`의 허용 브랜치·허용 시험 DB 번호, `db/plaza-stage1.sql`의 같은 번호. 운영 DB 주소 거절과 시험 표식 확인은 그대로다.
 > - 아래 본문의 예전 브랜치·프로젝트 이름은 당시 기록이다. 절차는 같고 이름만 위 값으로 읽는다.
+> - 새 시험 DB의 접속 주소는 `aws-0-ap-northeast-2.pooler.supabase.com`이다(`aws-1`은 XX000으로 연결되지 않았다).
 > - **지우는 방법**: ① Supabase → `TEST-ONLY-aiapp-plaza-village` → Project Settings → General → Delete project ② Vercel → aiapp → Settings → Environment Variables 에서 브랜치 `claude/bold-brown-telrpi` 전용 값(`PLAZA_*`, `SUPERADMIN_PASSWORD`) 삭제 ③ `vercel.json`의 이 브랜치 배포를 다시 `false`로.
 
 `plaza-plan.md`의 규칙은 그대로다. 운영 DB(`vypnobpmyadtcvxhtagn`)와 기존 미디어 버킷은 쓰지 않는다. `lib/db.js` 자동 적용 목록에 광장 표를 넣지 않는다. main·운영 브랜치에 합치지 않는다. 실제 키트가 확인되지 않았으므로 가짜 키트 카드로만 진행한다.
